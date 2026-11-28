@@ -2,7 +2,8 @@
 name: <verb-first-kebab-case, e.g. review-pull-requests>
 description: >
   <What the skill does, in one or two sentences.> Use when <the situations
-  and words that should trigger it>.
+  and words that should trigger it>. Not for <nearby requests it must not
+  be picked for>.
 metadata:
   source: <video URL>
   video_id: <video ID from manifest.json>

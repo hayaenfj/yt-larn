@@ -48,7 +48,7 @@ a similar goal, tell the user how the new one differs.
 Start from `references/skill_template.md`.
 
 - `name`: verb-first kebab-case, at most 64 characters, not `yt-learn`.
-- `description`: what it does and when to use it, in the words a user would say. At most 1024 characters.
+- `description`: what it does, when to use it in the words a user would say, and what nearby requests it is not for. At most 1024 characters.
 - `metadata`: `source` (URL), `video_id` (from `manifest.json`), `speaker` (slug).
 
 | Section | Content |
@@ -106,6 +106,11 @@ Agent tool; Codex: `codex exec` in a new process).
    of this skill and of the skills already installed. Ask which skill, if any,
    it would use for each. Record `Picked: yes` or `no`. A mismatch with
    `Should use` means the description or When to use needs fixing.
+   If you can run `claude -p` or `codex exec`, test the real trigger as
+   well: in an empty scratch folder, `ytl skill install "<dir>" --dir
+   .claude/skills` (or `.codex/skills`), run each task there, and check
+   whether the agent loads the skill (count a read of its SKILL.md, not a
+   file listing that happens to show it).
 2. **Answer:** for each task it is for, one subagent gets the task alone and
    another the task plus the output of `ytl skill show "<dir>"`.
 3. **Grade blind:** give a third subagent the task, the two answers labeled A
