@@ -32,7 +32,7 @@ import (
 	"github.com/hayaenfj/yt-larn/skill"
 )
 
-var version = "0.1.1"
+var version = "0.2.0"
 
 const usage = `ytl: learn from videos with an AI agent
 
