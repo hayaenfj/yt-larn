@@ -26,7 +26,7 @@ yt-learn https://www.youtube.com/watch?v=VIDEO_ID
 5. **検査:** `ytl verify` は、字幕にない引用、`Source:` 行のない手順、足りない見出しを FAIL にします。skill がどこも使っていない動画の部分も知らせます。
 6. **監査:** 動画を見ていない新しいサブエージェントが、矛盾を探します（ゴールと Checks、考え方と手順、手順の順序、あいまいな手順）。
 7. **試す:** 新しいサブエージェントに skill の description だけを見せ、対象の課題ではこの skill を選び、近いが対象外の依頼では選ばないかを確かめます。そのあと課題を skill ありとなしで解かせ、別の採点役が、どちらが skill を使ったかを知らないまま Checks で採点します。結果は `skill/evals.md` に残します。
-8. **報告とインストール:** 点数付きの短い報告が出ます。「入れる」と答えると、`ytl skill install` で Claude Code と Codex に入ります。
+8. **インストールと報告:** `verify`・監査・試験を通ったら、`ytl skill install` で Claude Code と Codex に入れ、点数付きの短い報告を出します。
 
 考え方を語る講演からは、Principles の厚い skill ができます。技術やビジネスのハウツーからは、Steps と Pitfalls の多い skill ができます。どちらも同じ形の skill です。
 

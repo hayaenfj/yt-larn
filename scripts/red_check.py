@@ -66,6 +66,8 @@ M = [
  ("internal/library/verify.go", 'if picked != use {', 'if false {', "./internal/library", "trigger test must match"),
  ("internal/library/verify.go", 'if negative < MinNegativeEvals {', 'if false {', "./internal/library", "a task the skill must not be picked for"),
  ("internal/library/index.go", '\t\t\tcontinue // a request the skill must not be picked for has no score\n', '', "./internal/library", "negative tasks not scored in index"),
+ ("skill/SKILL.md", "Never audit the skill yourself", "Audit the skill", "./skill", "audit by a fresh subagent, not yourself"),
+ ("skill/SKILL.md", "## 8. Install, then report", "## 8. Report", "./skill", "the flow ends with install"),
 ]
 
 bad = 0

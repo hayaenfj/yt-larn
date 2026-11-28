@@ -91,38 +91,52 @@ teaches nothing toward the Goal (intro, outro, sponsor).
 
 ## 6. Audit for contradictions
 
-Run `ytl skill show "<dir>"` and give its output, with the prompt in
-`references/audit.md`, to a fresh subagent (Claude: the Agent tool; Codex:
-`codex exec` in a new process). Fix each problem it reports, then verify again.
+Never audit the skill yourself: you wrote it, you know what you meant, and
+you will read past its gaps. Run `ytl skill show "<dir>"` and give its
+output, with the prompt in `references/audit.md`, to a fresh subagent that
+has seen neither the video nor this conversation (Claude: the Agent tool;
+Codex: `codex exec` in a new process). Fix each problem it reports within
+what the video teaches, then verify again.
 
 ## 7. Test on tasks
 
 Write `<dir>/skill/evals.md` from `references/evals_template.md`: 2 or 3
 tasks the skill is for (from `## When to use`), and at least 1 nearby request
-it must not be picked for. Each test below uses a fresh subagent (Claude: the
+it must not be picked for. Each test uses a fresh subagent (Claude: the
 Agent tool; Codex: `codex exec` in a new process).
 
 1. **Trigger:** give one subagent every task and the `name` and `description`
    of this skill and of the skills already installed. Ask which skill, if any,
    it would use for each. Record `Picked: yes` or `no`. A mismatch with
    `Should use` means the description or When to use needs fixing.
-   If you can run `claude -p` or `codex exec`, test the real trigger as
-   well: in an empty scratch folder, `ytl skill install "<dir>" --dir
-   .claude/skills` (or `.codex/skills`), run each task there, and check
-   whether the agent loads the skill (count a read of its SKILL.md, not a
-   file listing that happens to show it).
 2. **Answer:** for each task it is for, one subagent gets the task alone and
    another the task plus the output of `ytl skill show "<dir>"`.
 3. **Grade blind:** give a third subagent the task, the two answers labeled A
    and B in random order, and the `## Checks` items. It scores each met/total
    without knowing which used the skill. Record the scores.
 
-If the skill does not raise the score, fix it and test again, or report why
-under Weak.
+Run `ytl index && ytl verify "<dir>"` until it passes. If the skill does not
+raise the score, fix it and test again, or report why under Weak.
 
-## 8. Report, then install only on a yes
+**Real trigger (when `claude -p` or `codex exec` can run):** in an empty
+scratch folder, `ytl skill install "<dir>" --dir .claude/skills` (or
+`.codex/skills`), run each task there, and check whether the agent loads the
+skill (count a read of its SKILL.md, not a file listing that shows it).
+Install refuses a skill that fails `verify`, so check its output.
 
-Report in at most about 15 lines:
+## 8. Install, then report
+
+Install the skill into the user's agents:
+
+```sh
+ytl skill install "<dir>"    # Claude Code and Codex; --claude or --codex for one
+```
+
+It is active from the next session. If install refuses (a skill of the same
+name from another video, or a folder the user made), tell the user and do
+not pass `--force` without their yes.
+
+Then report in at most about 15 lines:
 
 ```
 <name>: <Goal in one line>
@@ -133,17 +147,13 @@ Steps
 Eval: with skill <met/total>, without <met/total>; trigger <right>/<tasks>
 Audit: <what it found and what changed, or "no contradictions">
 Weak: <what the skill cannot do or what the video left out>
-
-Install this skill into Claude Code / Codex?
-```
-
-```sh
-ytl skill install "<dir>"    # --claude or --codex to choose; active from the next session
+Installed: <paths from ytl skill install>; active from the next session
 ```
 
 ## Never
 
 - Invent a quote, or present a translation as one.
 - Add steps the video does not teach.
-- Install without the user's yes.
+- Audit, trigger-test or grade the skill yourself instead of a fresh subagent.
+- Install a skill that has not passed `verify`, the audit and the tests.
 - Edit `_INDEX.md` by hand, or put other files in a video folder.

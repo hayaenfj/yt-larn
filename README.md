@@ -37,8 +37,9 @@ yt-learn https://www.youtube.com/watch?v=VIDEO_ID
    Then subagents answer the tasks with and without the skill, and a separate
    grader scores both against the Checks without knowing which used it. All of
    it is kept in `skill/evals.md`.
-8. **Report and install:** you get a short report with the scores; if you say
-   yes, `ytl skill install` installs it into Claude Code and Codex.
+8. **Install and report:** once it passes `verify`, the audit and the tests,
+   `ytl skill install` installs it into Claude Code and Codex, and you get a
+   short report with the scores.
 
 A talk about ideas gives strong Principles. A tutorial or business how-to gives
 many Steps and Pitfalls. Both become the same kind of skill.
