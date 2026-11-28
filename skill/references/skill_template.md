@@ -35,6 +35,13 @@ Every Check below tests this.>
    Source: "<exact words>" [MM:SS]
 2. <Next step>
    Source: frame_MMmSSs
+3. <A step the video only names, made concrete (a command, a setting)>
+   Source: <public URL, e.g. the official docs>
+
+## Example
+
+<One concrete input a user would bring, and the result the skill should
+produce, written out in full.>
 
 ## Pitfalls
 

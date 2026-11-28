@@ -52,6 +52,16 @@ the result by comparing it with what they expected.
    Source: 「nobody is coming to give it to you」 [01:05]
 4. Next week, compare the result with what you wrote in the log, then pick the next slice.
    Source: frame_00m14s
+5. Keep the slice behind a feature flag if it must not reach every user yet.
+   Source: https://example.com/docs/feature-flags
+
+## Example
+
+The user says: "Our export feature has been almost done for six weeks."
+
+The agent cuts it to "CSV export of the current page only", adds the log row
+`2026-12-04 | CSV export, current page | expect 10 exports in the first week`,
+and asks the user to ship it on Friday without waiting for sign-off.
 
 ## Pitfalls
 

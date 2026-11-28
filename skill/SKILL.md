@@ -57,6 +57,7 @@ Start from `references/skill_template.md`.
 | When to use | Situations where the skill applies |
 | Principles | 1 to 3 `### <name>` blocks with the fields below |
 | Steps | Numbered, imperative actions, each with a `Source:` line |
+| Example | One concrete input and the full result the skill should produce |
 | Pitfalls | Mistakes the speaker warns about, each with a `Source:` line |
 | Checks | Observable signs that the Goal is met |
 
@@ -70,8 +71,12 @@ Start from `references/skill_template.md`.
 **Citing:** put citations only on an indented `Source:` line under each step
 and pitfall, and in `Evidence`. Speech is `"exact words" [MM:SS]`; screen
 text is a frame name. The step itself must read complete without its
-`Source:` line, because installing removes it. Teach only what the video
-teaches.
+`Source:` line, because installing removes it.
+
+**Making steps usable:** when the video names a step but not how to do it,
+make it concrete (the command, the setting) from a public source and put its
+URL on the `Source:` line. Most steps must still cite the video; Principles
+and Pitfalls come from the video only.
 
 ## 5. Verify and cover
 
@@ -92,12 +97,23 @@ Run `ytl skill show "<dir>"` and give its output, with the prompt in
 
 ## 7. Test on tasks
 
-Write 2 or 3 tasks a user might bring, from `## When to use`. For each, give
-a fresh subagent the task alone, and another the task plus the output of
-`ytl skill show "<dir>"`. Grade both answers against the `## Checks` items:
-met/total. Record them in `<dir>/skill/evals.md` from
-`references/evals_template.md`. If the skill does not raise the score, fix
-it and test again, or report why under Weak.
+Write `<dir>/skill/evals.md` from `references/evals_template.md`: 2 or 3
+tasks the skill is for (from `## When to use`), and at least 1 nearby request
+it must not be picked for. Each test below uses a fresh subagent (Claude: the
+Agent tool; Codex: `codex exec` in a new process).
+
+1. **Trigger:** give one subagent every task and the `name` and `description`
+   of this skill and of the skills already installed. Ask which skill, if any,
+   it would use for each. Record `Picked: yes` or `no`. A mismatch with
+   `Should use` means the description or When to use needs fixing.
+2. **Answer:** for each task it is for, one subagent gets the task alone and
+   another the task plus the output of `ytl skill show "<dir>"`.
+3. **Grade blind:** give a third subagent the task, the two answers labeled A
+   and B in random order, and the `## Checks` items. It scores each met/total
+   without knowing which used the skill. Record the scores.
+
+If the skill does not raise the score, fix it and test again, or report why
+under Weak.
 
 ## 8. Report, then install only on a yes
 
@@ -109,7 +125,7 @@ Report in at most about 15 lines:
 Steps
 1. <step, one line>
 
-Eval: with skill <met/total>, without <met/total>
+Eval: with skill <met/total>, without <met/total>; trigger <right>/<tasks>
 Audit: <what it found and what changed, or "no contradictions">
 Weak: <what the skill cannot do or what the video left out>
 

@@ -28,17 +28,23 @@ func evalScore(root fs.FS, folder string) string {
 		return "-"
 	}
 	e, err := ParseEvals(data)
-	if err != nil || len(e.Tasks) == 0 {
+	if err != nil {
 		return "-"
 	}
 	var with, without, total int
 	for _, t := range e.Tasks {
+		if use, _ := ShouldUse(t); !use {
+			continue // a request the skill must not be picked for has no score
+		}
 		w, n, ok1 := Score(t.Fields["With skill"])
 		wo, _, ok2 := Score(t.Fields["Without skill"])
 		if !ok1 || !ok2 {
 			return "-"
 		}
 		with, without, total = with+w, without+wo, total+n
+	}
+	if total == 0 {
+		return "-"
 	}
 	return fmt.Sprintf("%d/%d vs %d/%d", with, total, without, total)
 }

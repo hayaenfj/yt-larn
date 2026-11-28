@@ -34,6 +34,7 @@ var (
 	frameFile = regexp.MustCompile(`^` + core.FrameNamePattern.String() + `\.jpg$`)
 	speechRe  = regexp.MustCompile(`(?:「([^」]+)」|“([^”]+)”|"([^"]+)")\s*\[(\d{1,2}:\d{2}(?::\d{2})?)\]`)
 	skillName = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	webSource = regexp.MustCompile(`https?://\S+`)
 	citation  = regexp.MustCompile(core.FrameNamePattern.String() + `|\[\d{1,2}:\d{2}(?::\d{2})?\]`)
 )
 
@@ -165,28 +166,47 @@ func (v *verifier) skill(m core.Manifest) {
 	if strings.TrimSpace(d.Bodies["Goal"]) == "" {
 		v.fail("goal", sp, "## Goal is empty; write in one sentence who can do what after using the skill")
 	}
+	if strings.TrimSpace(d.Bodies["Example"]) == "" {
+		v.fail("example", sp, "## Example is empty; show one concrete input and the result the skill should produce")
+	}
 	for _, s := range SkillSections {
-		if s != "Goal" && s != "Principles" && len(d.Items[s]) == 0 {
+		if s != "Goal" && s != "Example" && s != "Principles" && len(d.Items[s]) == 0 {
 			v.fail("skill-sections", sp, "## %s has no list items", s)
 		}
 	}
 
 	v.principles(sp, d)
+	fromVideo := 0
 	for _, s := range EvidenceSections {
 		for _, it := range d.Items[s] {
-			cited := false
+			video, web := false, false
 			for _, l := range strings.Split(it.Text, "\n") {
 				l = strings.TrimSpace(l)
-				if strings.HasPrefix(l, SourcePrefix) && (speechRe.MatchString(l) || core.FrameNamePattern.MatchString(l)) {
-					cited = true
+				if !strings.HasPrefix(l, SourcePrefix) {
+					continue
 				}
+				video = video || speechRe.MatchString(l) || core.FrameNamePattern.MatchString(l)
+				web = web || webSource.MatchString(l)
 			}
-			if !cited {
+			if video && s == "Steps" {
+				fromVideo++
+			}
+			switch {
+			case video:
+			case web && s == "Steps":
+			default:
 				first, _, _ := strings.Cut(it.Text, "\n")
+				want := "\"exact words\" [MM:SS] or a frame name"
+				if s == "Steps" {
+					want += " (or a public URL that fills a gap the video leaves)"
+				}
 				v.fail("evidence", fmt.Sprintf("%s:%d", sp, it.Line),
-					"%s item needs an indented %s line with \"exact words\" [MM:SS] or a frame name: %s", s, SourcePrefix, strings.TrimSpace(first))
+					"%s item needs an indented %s line with %s: %s", s, SourcePrefix, want, strings.TrimSpace(first))
 			}
 		}
+	}
+	if n := len(d.Items["Steps"]); n > 0 && fromVideo*2 <= n {
+		v.fail("evidence", sp, "only %d of %d steps cite the video; most steps must come from it (URLs only fill gaps)", fromVideo, n)
 	}
 	// allowlist: citations only where Strip removes them
 	if _, body, err := SplitFrontmatter(Strip(data)); err == nil {
@@ -230,12 +250,29 @@ func (v *verifier) evals(d Skill) {
 	if e.Meta.Skill != d.Meta.Name {
 		v.fail("evals", ep, "frontmatter skill %q does not match SKILL.md name %q", e.Meta.Skill, d.Meta.Name)
 	}
-	if len(e.Tasks) < MinEvals {
-		v.fail("evals", ep, "needs at least %d ## tasks, found %d", MinEvals, len(e.Tasks))
-	}
+	positive, negative := 0, 0
 	for _, t := range e.Tasks {
 		where := fmt.Sprintf("%s:%d (## %s)", ep, t.Line, t.Heading)
-		for _, f := range EvalFields {
+		for _, f := range []string{"Task", "Should use", "Picked"} {
+			if strings.TrimSpace(t.Fields[f]) == "" {
+				v.fail("evals", where, "- %s: is missing or empty", f)
+			}
+		}
+		use, ok := ShouldUse(t)
+		picked, ok2 := yesNo(t.Fields["Picked"])
+		if !ok || !ok2 {
+			v.fail("evals", where, "Should use and Picked must start with yes or no")
+			continue
+		}
+		if picked != use {
+			v.fail("trigger", where, "Should use is %v but the description test picked %v; fix the description or When to use", yn(use), yn(picked))
+		}
+		if !use {
+			negative++
+			continue
+		}
+		positive++
+		for _, f := range ScoredEvalFields {
 			if strings.TrimSpace(t.Fields[f]) == "" {
 				v.fail("evals", where, "- %s: is missing or empty", f)
 			}
@@ -248,6 +285,19 @@ func (v *verifier) evals(d Skill) {
 			v.fail("evals", where, "both runs must be scored on the same checks: totals %d and %d differ", without, with)
 		}
 	}
+	if positive < MinEvals {
+		v.fail("evals", ep, "needs at least %d tasks with Should use: yes, found %d", MinEvals, positive)
+	}
+	if negative < MinNegativeEvals {
+		v.fail("evals", ep, "needs at least %d task with Should use: no (a request the skill must not be picked for), found %d", MinNegativeEvals, negative)
+	}
+}
+
+func yn(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
 }
 
 func (v *verifier) meta(sp string, meta SkillMeta, m core.Manifest) {

@@ -61,7 +61,7 @@ func TestSkillMatchesVerifier(t *testing.T) {
 			t.Errorf("evals template lacks field - %s:", f)
 		}
 	}
-	for _, s := range []string{"`" + library.SourcePrefix + "`", "references/audit.md", "references/evals_template.md", library.EvalsFile, "ytl skill show"} {
+	for _, s := range []string{"`" + library.SourcePrefix + "`", "references/audit.md", "references/evals_template.md", library.EvalsFile, "ytl skill show", "Grade blind", "Trigger"} {
 		if !strings.Contains(string(doc), s) {
 			t.Errorf("SKILL.md never mentions %s", s)
 		}

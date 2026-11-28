@@ -18,7 +18,7 @@ import (
 const SkillFile = "skill/SKILL.md"
 
 // SkillSections are the ## headings every generated SKILL.md has, in this order.
-var SkillSections = []string{"Goal", "When to use", "Principles", "Steps", "Pitfalls", "Checks"}
+var SkillSections = []string{"Goal", "When to use", "Principles", "Steps", "Example", "Pitfalls", "Checks"}
 
 // PrincipleFields are the fields of each ### principle under ## Principles.
 var PrincipleFields = []string{"Belief", "Evidence", "Holds when", "Fails when"}
@@ -113,10 +113,33 @@ type Principle = Block
 const EvalsFile = "skill/evals.md"
 
 // EvalFields are the fields of each ## task in evals.md.
-var EvalFields = []string{"Task", "Checks", "Without skill", "With skill"}
+var EvalFields = []string{"Task", "Should use", "Picked", "Checks", "Without skill", "With skill"}
 
-// MinEvals is the fewest test tasks a skill is tried on.
-const MinEvals = 2
+// ScoredEvalFields are required only on tasks the skill should be used for.
+var ScoredEvalFields = []string{"Checks", "Without skill", "With skill"}
+
+// MinEvals is the fewest tasks the skill should be used for and is scored on;
+// MinNegativeEvals is the fewest it should not be picked for.
+const (
+	MinEvals         = 2
+	MinNegativeEvals = 1
+)
+
+// ShouldUse reads a task's "Should use" field: yes or no.
+func ShouldUse(t Block) (use, ok bool) {
+	return yesNo(t.Fields["Should use"])
+}
+
+func yesNo(s string) (yes, ok bool) {
+	w := strings.ToLower(strings.TrimRight(strings.Fields(s + " x")[0], ".,;:"))
+	switch w {
+	case "yes":
+		return true, true
+	case "no":
+		return false, true
+	}
+	return false, false
+}
 
 // EvalsMeta is the frontmatter of evals.md.
 type EvalsMeta struct {

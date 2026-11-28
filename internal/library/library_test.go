@@ -118,6 +118,26 @@ func TestVerifyCatchesEachDefect(t *testing.T) {
 		{"Japanese belief is an essay", "belief-length", edit(sk, "- Belief: Whoever waits never gets a turn",
 			"- Belief: 人は社会的な承認を待つ傾向があるが、その承認は構造的に与えられないため、主体的に行動を始めることが合理的な戦略である")},
 		{"section missing", "skill-sections", edit(sk, "## Pitfalls\n", "")},
+		{"example empty", "example", func(m fstest.MapFS) {
+			s := string(m[folder+"/"+sk].Data)
+			i, j := strings.Index(s, "The user says:"), strings.Index(s, "## Pitfalls")
+			m[folder+"/"+sk] = &fstest.MapFile{Data: []byte(s[:i] + s[j:])}
+		}},
+		{"most steps from the web", "evidence", func(m fstest.MapFS) {
+			s := string(m[folder+"/"+sk].Data)
+			for _, src := range []string{"   Source: frame_00m14s\n2.", "   Source: \"Failure is just data if you write down what you expected.\" [02:10]\n3."} {
+				s = strings.Replace(s, src, "   Source: https://example.com/docs/x\n"+src[len(src)-2:], 1)
+			}
+			m[folder+"/"+sk] = &fstest.MapFile{Data: []byte(s)}
+		}},
+		{"pitfall from the web", "evidence", edit(sk, "  Source: frame_01m10s", "  Source: https://example.com/docs/waiting")},
+		{"no negative eval", "evals", func(m fstest.MapFS) {
+			s := string(m[folder+"/skill/evals.md"].Data)
+			m[folder+"/skill/evals.md"] = &fstest.MapFile{Data: []byte(s[:strings.Index(s, "## A release that needs legal sign-off")])}
+		}},
+		{"skill picked when it should not be", "trigger", edit("skill/evals.md", "- Picked: no", "- Picked: yes")},
+		{"skill missed when it should be used", "trigger", edit("skill/evals.md", "- Should use: yes\n- Picked: yes", "- Should use: yes\n- Picked: no")},
+		{"should use not yes or no", "evals", edit("skill/evals.md", "- Should use: no. A failure", "- Should use: maybe. A failure")},
 		{"goal empty", "goal", edit(sk, "The user ships one small slice of their stalled work this week and learns from\nthe result by comparing it with what they expected.\n", "")},
 		{"sections out of order", "skill-sections", func(m fstest.MapFS) {
 			s := string(m[folder+"/"+sk].Data)
@@ -176,6 +196,10 @@ func TestVerifyCatchesEachDefect(t *testing.T) {
 		"eval missing a run":                      "- Without skill: is missing",
 		"evals for another skill":                 "does not match",
 		"one eval task":                           "at least 2",
+		"no negative eval":                        "Should use: no",
+		"most steps from the web":                 "most steps must come from it",
+		"pitfall from the web":                    "Pitfalls item needs",
+		"should use not yes or no":                "yes or no",
 		"reserved skill name":                     "reserved",
 		"empty description":                       "description is empty",
 		"description too long":                    "at most 1024",
@@ -217,7 +241,7 @@ func TestParseSkill(t *testing.T) {
 	if !strings.Contains(d.Principles[0].Fields["Evidence"], "WEEKLY SHIPPING LOG") {
 		t.Errorf("continuation line not joined: %q", d.Principles[0].Fields["Evidence"])
 	}
-	if n := len(d.Items["Steps"]); n != 4 || !strings.Contains(d.Items["Steps"][0].Text, "frame_00m14s") {
+	if n := len(d.Items["Steps"]); n != 5 || !strings.Contains(d.Items["Steps"][0].Text, "frame_00m14s") {
 		t.Errorf("steps = %+v", d.Items["Steps"])
 	}
 }
@@ -248,7 +272,7 @@ func TestStripLeavesNoCitations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{"Source:", "Evidence:", "frame_", "[00:", "[01:", "[02:", "WEEKLY SHIPPING LOG"} {
+	for _, bad := range []string{"Source:", "Evidence:", "frame_", "[00:", "[01:", "[02:", "WEEKLY SHIPPING LOG", "example.com/docs"} {
 		if strings.Contains(string(body), bad) {
 			t.Errorf("installed skill still carries %q:\n%s", bad, body)
 		}
@@ -257,7 +281,7 @@ func TestStripLeavesNoCitations(t *testing.T) {
 	if err != nil || d.Meta.Name != "ship-small-every-week" || d.Meta.Metadata.VideoID != "example0001" {
 		t.Fatalf("stripped skill lost its frontmatter: %+v %v", d.Meta, err)
 	}
-	if len(d.Items["Steps"]) != 4 || len(d.Items["Pitfalls"]) != 2 || len(d.Principles) != 2 || d.Principles[0].Fields["Holds when"] == "" {
+	if len(d.Items["Steps"]) != 5 || len(d.Items["Pitfalls"]) != 2 || len(d.Principles) != 2 || d.Principles[0].Fields["Holds when"] == "" {
 		t.Errorf("stripped skill lost content: %d steps, %d pitfalls, principles %+v", len(d.Items["Steps"]), len(d.Items["Pitfalls"]), d.Principles)
 	}
 	if !strings.Contains(string(body), "what ships, the date, what you expect.") {

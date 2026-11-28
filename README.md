@@ -23,14 +23,20 @@ yt-learn https://www.youtube.com/watch?v=VIDEO_ID
 1. **Fetch:** `ytl fetch` downloads the subtitles (or transcribes the audio) and the slide frames.
 2. **Read:** the agent reads the whole transcript, looks at every frame and researches the speaker.
 3. **Goal:** it fixes the one outcome the skill delivers.
-4. **Write:** it writes `skill/SKILL.md`: Goal, When to use, Principles, Steps, Pitfalls, Checks.
+4. **Write:** it writes `skill/SKILL.md`: Goal, When to use, Principles, Steps, Example,
+   Pitfalls, Checks. Where the video names a step but not how to do it, the step
+   is made concrete from a public source such as official docs, with its URL;
+   most steps must still come from the video.
 5. **Verify:** `ytl verify` fails on a quote that is not in the transcript, a step
    with no `Source:` line, or a missing section, and notes the parts of the video
    the skill never uses.
 6. **Audit:** a fresh subagent that never saw the video looks for contradictions
    (goal vs checks, principles vs steps, step order, vague steps).
-7. **Test:** fresh subagents answer 2 or 3 tasks with and without the skill; the
-   answers are scored against the Checks and kept in `skill/evals.md`.
+7. **Test:** a fresh subagent is shown only the skills' descriptions and must pick
+   this skill for the tasks it is for, and not for a nearby request it is not for.
+   Then subagents answer the tasks with and without the skill, and a separate
+   grader scores both against the Checks without knowing which used it. All of
+   it is kept in `skill/evals.md`.
 8. **Report and install:** you get a short report with the scores; if you say
    yes, `ytl skill install` installs it into Claude Code and Codex.
 
