@@ -4,12 +4,13 @@ English | [日本語](README.ja.md)
 
 **Turn any video into an agent skill.** Give Claude Code or Codex a video URL
 (a tech tutorial, a business talk, a conference keynote, a podcast) and the
-**yt-learn** skill turns it into a `SKILL.md` that agents can follow: the
-speaker's principles, the steps, the pitfalls and how to check the result.
-Every principle, step and pitfall points back to the video: the exact words
-with their timestamp, or the slide on screen. `ytl verify` checks each quote
-against the transcript, so the skill teaches what the video teaches and
-nothing made up.
+**yt-learn** skill turns it into a `SKILL.md` that agents can follow: a goal,
+the speaker's principles, the steps, the pitfalls and how to check the result.
+
+While the skill is made, every principle, step and pitfall cites the video
+(the exact words with their timestamp, or the slide on screen) and
+`ytl verify` checks each quote against the transcript. The installed copy
+drops the citations, so the agent that uses it reads only what it needs.
 
 ## How it works
 
@@ -19,13 +20,19 @@ In Claude Code or Codex, type:
 yt-learn https://www.youtube.com/watch?v=VIDEO_ID
 ```
 
-1. `ytl fetch` downloads the subtitles (or transcribes the audio) and the slide frames.
-2. The agent reads the whole transcript, looks at every frame and researches the speaker.
-3. It writes `skill/SKILL.md`: When to use, Principles, Steps, Pitfalls, Checks.
-4. `ytl verify` checks it. A quote that is not in the transcript, a step that
-   cites nothing from the video, or a missing section fails, and the agent fixes it.
-5. The agent reviews the skill as a first-time reader would, then shows you a short report.
-6. If you say yes, `ytl skill install` installs it into Claude Code and Codex.
+1. **Fetch:** `ytl fetch` downloads the subtitles (or transcribes the audio) and the slide frames.
+2. **Read:** the agent reads the whole transcript, looks at every frame and researches the speaker.
+3. **Goal:** it fixes the one outcome the skill delivers.
+4. **Write:** it writes `skill/SKILL.md`: Goal, When to use, Principles, Steps, Pitfalls, Checks.
+5. **Verify:** `ytl verify` fails on a quote that is not in the transcript, a step
+   with no `Source:` line, or a missing section, and notes the parts of the video
+   the skill never uses.
+6. **Audit:** a fresh subagent that never saw the video looks for contradictions
+   (goal vs checks, principles vs steps, step order, vague steps).
+7. **Test:** fresh subagents answer 2 or 3 tasks with and without the skill; the
+   answers are scored against the Checks and kept in `skill/evals.md`.
+8. **Report and install:** you get a short report with the scores; if you say
+   yes, `ytl skill install` installs it into Claude Code and Codex.
 
 A talk about ideas gives strong Principles. A tutorial or business how-to gives
 many Steps and Pitfalls. Both become the same kind of skill.
@@ -36,34 +43,26 @@ Part of a skill made from a talk called "Ship Small Every Week"
 (the full file is in [internal/library/testdata/lib](internal/library/testdata/lib)):
 
 ```markdown
----
-name: ship-small-every-week
-description: >
-  Plan and run a weekly release of a small slice of work, and turn each
-  result into a written lesson. Use when a project keeps waiting for the
-  right moment, a feature is too big to finish, or the user asks how to
-  ship more often.
-metadata:
-  source: https://example.com/videos/example0001
-  video_id: example0001
-  speaker: sample-speaker
----
+## Goal
 
-## Principles
-
-### Shipping teaches faster than planning
-
-- Belief: You learn faster by shipping than by thinking
-- Evidence: "The best way to learn is to ship something small every single week." [00:12]
-- Holds when: trying three designs on real users beats debating them for a month.
-- Fails when: one failure is not allowed, such as medical devices.
+The user ships one small slice of their stalled work this week and learns from
+the result by comparing it with what they expected.
 
 ## Steps
 
 1. Cut the work to a slice that can ship within this week, and write it as one row
-   of a weekly shipping log like frame_00m14s.
-2. Before shipping, write down what you expect to happen, because
-   "Failure is just data if you write down what you expected." [02:10]
+   of a weekly shipping log: what ships, the date, what you expect.
+   Source: frame_00m14s
+2. Before shipping, write down what you expect to happen.
+   Source: "Failure is just data if you write down what you expected." [02:10]
+```
+
+`ytl skill show <dir>` prints the installed copy: the same skill without the
+`Source:` lines and `Evidence:` fields. The index shows how it scored:
+
+```
+| Skill                 | Eval (with vs without skill) |
+| ship-small-every-week | 4/4 vs 1/4                   |
 ```
 
 ## Install
@@ -102,7 +101,9 @@ Every video you turn into a skill stays in a library:
     ├── manifest.json                  metadata and timed transcript
     ├── transcript.md                  [MM:SS] paragraphs with frames in place
     ├── frames/frame_00m14s.jpg        named after the time shown
-    └── skill/SKILL.md                 the skill
+    └── skill/
+        ├── SKILL.md                   the skill, with citations
+        └── evals.md                   test tasks and scores
 ```
 
 Before writing a new skill, the agent reads `_INDEX.md` and tells you when an
@@ -117,6 +118,7 @@ existing skill already covers the same ground.
 | `ytl verify <dir>` | check a video's skill (or every skill in the library) |
 | `ytl index` | regenerate `_INDEX.md` |
 | `ytl skill install` | install the yt-learn skill itself |
+| `ytl skill show <dir>` | print the skill as it would be installed |
 | `ytl skill install <dir>` | install the skill made from a video (it must pass `verify`) |
 | `ytl doctor` | check tools and settings |
 | `ytl update` | install the latest release |

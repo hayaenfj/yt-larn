@@ -13,6 +13,11 @@ metadata:
 
 # Ship small every week
 
+## Goal
+
+The user ships one small slice of their stalled work this week and learns from
+the result by comparing it with what they expected.
+
 ## When to use
 
 - A feature or project has been "almost ready" for weeks.
@@ -39,17 +44,21 @@ metadata:
 ## Steps
 
 1. Cut the work to a slice that can ship within this week, and write it as one row
-   of a weekly shipping log like frame_00m14s.
-2. Before shipping, write down what you expect to happen, because
-   "Failure is just data if you write down what you expected." [02:10]
-3. Ship it without waiting for approval nobody owns: 「nobody is coming to give it to you」 [01:05].
-4. Next week, compare the result with what you wrote in the log (frame_00m14s), then pick the next slice.
+   of a weekly shipping log: what ships, the date, what you expect.
+   Source: frame_00m14s
+2. Before shipping, write down what you expect to happen.
+   Source: "Failure is just data if you write down what you expected." [02:10]
+3. Ship it without waiting for approval nobody owns.
+   Source: 「nobody is coming to give it to you」 [01:05]
+4. Next week, compare the result with what you wrote in the log, then pick the next slice.
+   Source: frame_00m14s
 
 ## Pitfalls
 
-- Shipping without a written expectation: the result teaches nothing,
-  "Failure is just data if you write down what you expected." [02:10]
-- Waiting for permission that no one is going to give (frame_01m10s).
+- Shipping without a written expectation: the result teaches nothing.
+  Source: "Failure is just data if you write down what you expected." [02:10]
+- Waiting for permission that no one is going to give.
+  Source: frame_01m10s
 
 ## Checks
 

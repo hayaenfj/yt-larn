@@ -11,10 +11,14 @@ metadata:
 
 # <Title: what the skill does>
 
+## Goal
+
+<One sentence: after using this skill, who can do what, with what result.
+Every Check below tests this.>
+
 ## When to use
 
 - <A situation where this skill applies>
-- <Another one>
 
 ## Principles
 
@@ -27,13 +31,16 @@ metadata:
 
 ## Steps
 
-1. <Imperative step the agent or user takes> "<exact words>" [MM:SS]
-2. <Next step> (frame_MMmSSs: <what the screen shows>)
+1. <Imperative step, complete without the citation below>
+   Source: "<exact words>" [MM:SS]
+2. <Next step>
+   Source: frame_MMmSSs
 
 ## Pitfalls
 
-- <A mistake the speaker warns about> "<exact words>" [MM:SS]
+- <A mistake the speaker warns about>
+  Source: "<exact words>" [MM:SS]
 
 ## Checks
 
-- <How to tell the result is right>
+- <An observable sign the result is right>

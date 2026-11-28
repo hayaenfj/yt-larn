@@ -48,6 +48,27 @@ func TestSkillMatchesVerifier(t *testing.T) {
 	if _, err := library.ParseMeta(doc, &meta); err != nil || meta.Name != Name {
 		t.Errorf("SKILL.md frontmatter name = %q (%v), want %s", meta.Name, err, Name)
 	}
+	ev, err := Files.ReadFile("references/evals_template.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := library.ParseEvals(ev)
+	if err != nil || len(e.Tasks) == 0 {
+		t.Fatalf("evals template has no ## task: %v", err)
+	}
+	for _, f := range library.EvalFields {
+		if _, ok := e.Tasks[0].Fields[f]; !ok {
+			t.Errorf("evals template lacks field - %s:", f)
+		}
+	}
+	for _, s := range []string{"`" + library.SourcePrefix + "`", "references/audit.md", "references/evals_template.md", library.EvalsFile, "ytl skill show"} {
+		if !strings.Contains(string(doc), s) {
+			t.Errorf("SKILL.md never mentions %s", s)
+		}
+	}
+	if !strings.Contains(string(tmpl), "   "+library.SourcePrefix) {
+		t.Errorf("skill template has no indented %s line", library.SourcePrefix)
+	}
 	if !library.ReservedSkillNames[Name] {
 		t.Errorf("%s is not reserved, so a generated skill could replace it", Name)
 	}
@@ -58,7 +79,7 @@ func TestInstallWritesAllFiles(t *testing.T) {
 	if err := Install(dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{"SKILL.md", "references/skill_template.md", "references/speaker_template.md"} {
+	for _, p := range []string{"SKILL.md", "references/skill_template.md", "references/speaker_template.md", "references/evals_template.md", "references/audit.md"} {
 		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
 			t.Error(err)
 		}

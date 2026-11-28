@@ -2,17 +2,18 @@
 name: yt-learn
 description: >
   Turn a video (YouTube, X, TikTok, podcasts, anything yt-dlp opens) into an
-  agent skill: principles, steps, pitfalls and checks, each cited from the
-  video and verified against its transcript. For talks, business advice and
-  tech tutorials. Use when the user shares a video URL and says "yt-learn",
-  "make a skill from this video", "learn this video", "動画をスキル化",
-  "skill にして", "この動画を学ぶ".
+  agent skill with a clear goal, principles, steps, pitfalls and checks,
+  grounded in the video, audited for contradictions and tested on tasks.
+  For talks, business advice and tech tutorials. Use when the user shares a
+  video URL and says "yt-learn", "make a skill from this video", "learn this
+  video", "動画をスキル化", "skill にして", "この動画を学ぶ".
 ---
 
 # yt-learn: turn a video into a skill
 
-Write a skill another agent can follow, not a summary. Every principle, step
-and pitfall cites the video. `ytl verify` decides when it is done.
+Write a skill another agent can follow, not a summary. While you make it,
+every principle, step and pitfall cites the video; the installed copy drops
+the citations. `ytl verify` decides when it is done.
 
 Headings and field labels stay as in the template. Write prose in the user's
 language; keep quotes in the video's language.
@@ -34,7 +35,15 @@ Search the web and write `<root>/speakers/<slug>.md` from
 `references/speaker_template.md` (extend it if it exists). Only facts with a
 source URL in `sources:`.
 
-## 3. Write `<dir>/skill/SKILL.md`
+## 3. Fix the goal
+
+Before writing, decide the one outcome the skill delivers: after using it,
+who can do what, with what result. If the video supports several, pick the
+one it teaches best and tell the user. Everything else in the skill serves
+this goal; leave out what does not. If `<root>/_INDEX.md` lists a skill with
+a similar goal, tell the user how the new one differs.
+
+## 4. Write `<dir>/skill/SKILL.md`
 
 Start from `references/skill_template.md`.
 
@@ -44,11 +53,12 @@ Start from `references/skill_template.md`.
 
 | Section | Content |
 |---------|---------|
+| Goal | The outcome from step 3, one sentence |
 | When to use | Situations where the skill applies |
 | Principles | 1 to 3 `### <name>` blocks with the fields below |
-| Steps | Numbered, imperative actions, each citing the video |
-| Pitfalls | Mistakes the speaker warns about, each citing the video |
-| Checks | How to tell the result is right |
+| Steps | Numbered, imperative actions, each with a `Source:` line |
+| Pitfalls | Mistakes the speaker warns about, each with a `Source:` line |
+| Checks | Observable signs that the Goal is met |
 
 | Field | Content |
 |-------|---------|
@@ -57,11 +67,13 @@ Start from `references/skill_template.md`.
 | Holds when | A concrete case where it is right |
 | Fails when | A concrete case where it breaks |
 
-**Citing:** speech is `"exact words" [MM:SS]`, timestamp right after the
-quote. Screen text goes next to its frame name, without a timestamp. Every
-step and pitfall needs one or the other. Teach only what the video teaches.
+**Citing:** put citations only on an indented `Source:` line under each step
+and pitfall, and in `Evidence`. Speech is `"exact words" [MM:SS]`; screen
+text is a frame name. The step itself must read complete without its
+`Source:` line, because installing removes it. Teach only what the video
+teaches.
 
-## 4. Verify, review, report
+## 5. Verify and cover
 
 ```sh
 ytl index && ytl verify "<dir>"
@@ -69,33 +81,40 @@ ytl index && ytl verify "<dir>"
 
 Fix each `FAIL` and run both again. Never dodge a check by dropping a quote,
 moving a timestamp or deleting a step. A translation is not a quote.
+For each `NOTE [coverage]`, either use that part of the video or decide it
+teaches nothing toward the Goal (intro, outro, sponsor).
 
-Then reread the skill as an agent that never saw the video:
-would `description` trigger on the right requests? Can each step be done as
-written? Is anything not from the video, repeated or contradictory? Can each
-check be observed? Fix, then verify again. Also tell the user if
-`<root>/_INDEX.md` lists a skill on the same topic.
+## 6. Audit for contradictions
+
+Run `ytl skill show "<dir>"` and give its output, with the prompt in
+`references/audit.md`, to a fresh subagent (Claude: the Agent tool; Codex:
+`codex exec` in a new process). Fix each problem it reports, then verify again.
+
+## 7. Test on tasks
+
+Write 2 or 3 tasks a user might bring, from `## When to use`. For each, give
+a fresh subagent the task alone, and another the task plus the output of
+`ytl skill show "<dir>"`. Grade both answers against the `## Checks` items:
+met/total. Record them in `<dir>/skill/evals.md` from
+`references/evals_template.md`. If the skill does not raise the score, fix
+it and test again, or report why under Weak.
+
+## 8. Report, then install only on a yes
 
 Report in at most about 15 lines:
 
 ```
-<name>: <description in one line>
-
-Principles
-- <Belief>
+<name>: <Goal in one line>
 
 Steps
-1. <step, one line, no quotes>
+1. <step, one line>
 
-Review
-- Strong: <...>
-- Weak: <...>
-- Fixed: <...>   (omit if nothing)
+Eval: with skill <met/total>, without <met/total>
+Audit: <what it found and what changed, or "no contradictions">
+Weak: <what the skill cannot do or what the video left out>
 
 Install this skill into Claude Code / Codex?
 ```
-
-## 5. Install only if the user says yes
 
 ```sh
 ytl skill install "<dir>"    # --claude or --codex to choose; active from the next session

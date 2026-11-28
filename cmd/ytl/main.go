@@ -46,7 +46,9 @@ Usage:
   ytl skill install [--claude] [--codex] [--dir DIR]
                                      install the yt-learn skill itself
   ytl skill install <video-dir> [--claude] [--codex] [--dir DIR] [--force]
-                                     install the skill made from a video (verified first)
+                                     install the skill made from a video (verified first,
+                                     citations removed)
+  ytl skill show <video-dir>         print that skill as it would be installed (no verify)
   ytl update                         install the latest release and refresh the skill
   ytl version
 
@@ -300,6 +302,10 @@ func cmdVerify(args []string, stdout io.Writer) error {
 		if len(findings) == 0 {
 			fmt.Fprintf(stdout, "PASS %s\n", f)
 		}
+		gaps, _ := library.Coverage(os.DirFS(root), f)
+		for _, g := range gaps {
+			fmt.Fprintf(stdout, "NOTE [coverage] %s: skill cites nothing from %s\n", f, g)
+		}
 		failed += len(findings)
 	}
 	if failed > 0 {
@@ -368,6 +374,15 @@ func cmdDoctor(stdout io.Writer) error {
 }
 
 func cmdSkill(args []string, stdout io.Writer) error {
+	if len(args) == 2 && args[0] == "show" {
+		// no verify gate: the audit and the evals read the skill before it passes
+		data, err := os.ReadFile(filepath.Join(args[1], filepath.FromSlash(library.SkillFile)))
+		if err != nil {
+			return err
+		}
+		_, err = stdout.Write(library.Strip(data))
+		return err
+	}
 	if len(args) == 0 || args[0] != "install" {
 		return fmt.Errorf("usage: ytl skill install [<video-dir>] [--claude] [--codex] [--dir DIR] [--force]")
 	}
@@ -423,8 +438,9 @@ func cmdSkill(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// verifiedSkill returns <video-dir>/skill/SKILL.md once the folder passes
-// verify, so only skills backed by the video are installed.
+// verifiedSkill returns <video-dir>/skill/SKILL.md as it is installed
+// (citations stripped), once the folder passes verify, so only skills backed
+// by the video are installed.
 func verifiedSkill(videoDir string, stdout io.Writer) ([]byte, error) {
 	dir, err := filepath.Abs(videoDir)
 	if err != nil {
@@ -437,7 +453,11 @@ func verifiedSkill(videoDir string, stdout io.Writer) ([]byte, error) {
 	if len(findings) > 0 {
 		return nil, fmt.Errorf("%s does not pass verify; fix it before installing", videoDir)
 	}
-	return os.ReadFile(filepath.Join(dir, filepath.FromSlash(library.SkillFile)))
+	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(library.SkillFile)))
+	if err != nil {
+		return nil, err
+	}
+	return library.Strip(data), nil
 }
 
 const releaseRepo = "hayaenfj/yt-larn"

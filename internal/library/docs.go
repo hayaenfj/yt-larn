@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"fmt"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v4"
@@ -16,13 +18,47 @@ import (
 const SkillFile = "skill/SKILL.md"
 
 // SkillSections are the ## headings every generated SKILL.md has, in this order.
-var SkillSections = []string{"When to use", "Principles", "Steps", "Pitfalls", "Checks"}
+var SkillSections = []string{"Goal", "When to use", "Principles", "Steps", "Pitfalls", "Checks"}
 
 // PrincipleFields are the fields of each ### principle under ## Principles.
 var PrincipleFields = []string{"Belief", "Evidence", "Holds when", "Fails when"}
 
 // EvidenceSections are the sections whose every list item must cite the video.
 var EvidenceSections = []string{"Steps", "Pitfalls"}
+
+// SourcePrefix starts the line under a step or pitfall that cites the video.
+// Citations (quotes with timestamps, frame names) live only on these lines
+// and in the Evidence field, so Strip can drop them for the installed skill.
+const SourcePrefix = "Source:"
+
+// Strip returns the skill as installed: Source lines and Evidence fields
+// (with their continuation lines) removed. They prove the skill against the
+// video while it is made; the agent that uses the skill does not need them.
+func Strip(data []byte) []byte {
+	front, body, err := SplitFrontmatter(data)
+	if err != nil {
+		return data
+	}
+	var out []string
+	dropIndent := -1 // drop following lines indented deeper than this
+	for _, line := range strings.Split(string(body), "\n") {
+		trimmed := strings.TrimSpace(line)
+		indent := len(line) - len(strings.TrimLeft(line, " \t"))
+		if dropIndent >= 0 && trimmed != "" && indent > dropIndent {
+			continue
+		}
+		dropIndent = -1
+		if strings.HasPrefix(trimmed, SourcePrefix) || strings.HasPrefix(trimmed, "- Evidence:") {
+			dropIndent = indent
+			continue
+		}
+		if trimmed == "" && len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+			continue
+		}
+		out = append(out, line)
+	}
+	return []byte("---\n" + string(front) + "\n---\n" + strings.Join(out, "\n"))
+}
 
 // MaxPrinciples is how many beliefs a skill may carry.
 const MaxPrinciples = 3
@@ -63,11 +99,89 @@ type Item struct {
 	Text string
 }
 
-// Principle is one ### block under ## Principles.
-type Principle struct {
+// Block is a heading followed by "- Field: value" lines.
+type Block struct {
 	Heading string
 	Line    int
 	Fields  map[string]string
+}
+
+// Principle is one ### block under ## Principles.
+type Principle = Block
+
+// EvalsFile records how the skill did on test tasks, with and without it.
+const EvalsFile = "skill/evals.md"
+
+// EvalFields are the fields of each ## task in evals.md.
+var EvalFields = []string{"Task", "Checks", "Without skill", "With skill"}
+
+// MinEvals is the fewest test tasks a skill is tried on.
+const MinEvals = 2
+
+// EvalsMeta is the frontmatter of evals.md.
+type EvalsMeta struct {
+	Skill string `yaml:"skill"`
+}
+
+// Evals is a parsed evals.md.
+type Evals struct {
+	Meta  EvalsMeta
+	Tasks []Block
+}
+
+var scoreRe = regexp.MustCompile(`^(\d+)\s*/\s*(\d+)`)
+
+// Score reads a "met/total" score at the start of s, e.g. "3/4. missed X".
+func Score(s string) (met, total int, ok bool) {
+	m := scoreRe.FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
+		return 0, 0, false
+	}
+	met, _ = strconv.Atoi(m[1])
+	total, _ = strconv.Atoi(m[2])
+	return met, total, total > 0 && met <= total
+}
+
+// ParseEvals parses evals.md: one ## block per task.
+func ParseEvals(data []byte) (Evals, error) {
+	var e Evals
+	body, err := ParseMeta(data, &e.Meta)
+	if err != nil {
+		return e, err
+	}
+	first := 1 + strings.Count(string(data[:len(data)-len(body)]), "\n")
+	e.Tasks = parseBlocks(strings.Split(string(body), "\n"), first, "## ", EvalFields)
+	return e, nil
+}
+
+// parseBlocks reads the blocks that start with a prefix heading ("## ",
+// "### ") and their "- Field: value" lines; an indented line continues the
+// field above it. Only the given field names are read.
+func parseBlocks(lines []string, firstLine int, prefix string, fields []string) []Block {
+	var out []Block
+	var cur *Block
+	last := ""
+	for i, line := range lines {
+		if strings.HasPrefix(line, prefix) {
+			out = append(out, Block{Heading: strings.TrimSpace(line[len(prefix):]), Line: firstLine + i, Fields: map[string]string{}})
+			cur, last = &out[len(out)-1], ""
+			continue
+		}
+		if cur == nil {
+			continue
+		}
+		if m := fieldRe.FindStringSubmatch(line); m != nil && slices.Contains(fields, strings.TrimSpace(m[1])) {
+			last = strings.TrimSpace(m[1])
+			cur.Fields[last] = strings.TrimSpace(m[2])
+		} else if last != "" && isContinuation(line) {
+			cur.Fields[last] = strings.TrimSpace(cur.Fields[last] + " " + strings.TrimSpace(line))
+		}
+	}
+	return out
+}
+
+func isContinuation(line string) bool {
+	return strings.TrimSpace(line) != "" && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t"))
 }
 
 // Skill is a parsed generated SKILL.md.
@@ -76,6 +190,7 @@ type Skill struct {
 	Title      string            // the # heading
 	Sections   []string          // ## headings in order of appearance
 	Items      map[string][]Item // section name -> its top-level list items
+	Bodies     map[string]string // section name -> its text
 	Principles []Principle
 	Text       string
 	BodyLine   int // line number of the first body line in the file
@@ -118,68 +233,53 @@ var (
 // ParseSkill parses a generated SKILL.md. Frontmatter errors are returned;
 // body problems are left for Verify to report.
 func ParseSkill(data []byte) (Skill, error) {
-	d := Skill{Items: map[string][]Item{}}
+	d := Skill{Items: map[string][]Item{}, Bodies: map[string]string{}}
 	body, err := ParseMeta(data, &d.Meta)
 	d.Text = string(body)
 	d.BodyLine = 1 + strings.Count(string(data[:len(data)-len(body)]), "\n")
 	if err != nil {
 		return d, err
 	}
-	cur := ""
-	var pr *Principle
-	lastField := ""
-	for i, line := range strings.Split(d.Text, "\n") {
+	lines := strings.Split(d.Text, "\n")
+	cur, prStart, prEnd := "", -1, len(lines)
+	for i, line := range lines {
 		n := d.BodyLine + i
 		switch {
 		case strings.HasPrefix(line, "# ") && d.Title == "":
 			d.Title = strings.TrimSpace(line[2:])
 			continue
 		case strings.HasPrefix(line, "## "):
+			if cur == "Principles" {
+				prEnd = i
+			}
 			h := strings.TrimSpace(line[3:])
 			d.Sections = append(d.Sections, h)
-			cur, pr, lastField = "", nil, ""
-			for _, s := range SkillSections {
-				if h == s {
-					cur = s
-				}
+			cur = ""
+			if slices.Contains(SkillSections, h) {
+				cur = h
+			}
+			if cur == "Principles" {
+				prStart = i + 1
 			}
 			continue
 		case strings.HasPrefix(line, "### ") && cur == "Principles":
-			d.Principles = append(d.Principles, Principle{Heading: strings.TrimSpace(line[4:]), Line: n, Fields: map[string]string{}})
-			pr, lastField = &d.Principles[len(d.Principles)-1], ""
 			continue
 		case strings.HasPrefix(line, "#"):
-			cur, pr = "", nil
+			cur = ""
 			continue
 		}
 		if cur == "" {
 			continue
 		}
-		cont := strings.TrimSpace(line) != "" && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t"))
+		d.Bodies[cur] += line + "\n"
 		if topItem.MatchString(line) {
 			d.Items[cur] = append(d.Items[cur], Item{Line: n, Text: line})
-		} else if cont && len(d.Items[cur]) > 0 {
+		} else if isContinuation(line) && len(d.Items[cur]) > 0 {
 			d.Items[cur][len(d.Items[cur])-1].Text += "\n" + line
 		}
-		if pr == nil {
-			continue
-		}
-		if m := fieldRe.FindStringSubmatch(line); m != nil && isField(m[1]) {
-			lastField = strings.TrimSpace(m[1])
-			pr.Fields[lastField] = strings.TrimSpace(m[2])
-		} else if lastField != "" && cont {
-			pr.Fields[lastField] = strings.TrimSpace(pr.Fields[lastField] + " " + strings.TrimSpace(line))
-		}
+	}
+	if prStart >= 0 {
+		d.Principles = parseBlocks(lines[prStart:prEnd], d.BodyLine+prStart, "### ", PrincipleFields)
 	}
 	return d, nil
-}
-
-func isField(name string) bool {
-	name = strings.TrimSpace(name)
-	for _, f := range PrincipleFields {
-		if f == name {
-			return true
-		}
-	}
-	return false
 }

@@ -5,9 +5,11 @@
 **どんな動画も、エージェントの skill に変換します。** Claude Code か Codex に動画の URL を渡すと、
 **yt-learn** という skill がその動画を、エージェントが従える `SKILL.md` に変換します。
 技術解説、ビジネスの講演、カンファレンスの基調講演、ポッドキャストのどれでも使えます。
-中身は、話し手の考え方（Principles）、手順（Steps）、落とし穴（Pitfalls）、結果の確かめ方（Checks）です。
-考え方・手順・落とし穴の 1 つ 1 つに、動画の元の言葉と時刻、またはそのとき映っていたスライドが付きます。
-`ytl verify` がすべての引用を字幕と照らし合わせるので、動画が教えていないことは skill に入りません。
+中身は、ゴール（Goal）、話し手の考え方（Principles）、手順（Steps）、落とし穴（Pitfalls）、結果の確かめ方（Checks）です。
+
+作るあいだは、考え方・手順・落とし穴の 1 つ 1 つに、動画の元の言葉と時刻、またはそのとき映っていたスライドが付きます。
+`ytl verify` がすべての引用を字幕と照らし合わせます。
+インストールするときはこれらの出典を外すので、skill を使うエージェントは必要なことだけを読みます。
 
 ## 使い方
 
@@ -17,12 +19,14 @@ Claude Code か Codex で、次のように入力します。
 yt-learn https://www.youtube.com/watch?v=VIDEO_ID
 ```
 
-1. `ytl fetch` が字幕（字幕がなければ音声を文字起こし）とスライドのフレームを取ってきます。
-2. エージェントが字幕を最後まで読み、フレームをすべて見て、話し手のことを調べます。
-3. `skill/SKILL.md` を書きます。見出しは When to use・Principles・Steps・Pitfalls・Checks です。
-4. `ytl verify` が確かめます。字幕にない引用、動画のどこも出典にしていない手順、足りない見出しがあると FAIL になり、エージェントが直します。
-5. エージェントが、初めて読む人の目で skill をレビューし、短い報告を出します。
-6. 「入れる」と答えると、`ytl skill install` で Claude Code と Codex に入ります。
+1. **取得:** `ytl fetch` が字幕（字幕がなければ音声を文字起こし）とスライドのフレームを取ってきます。
+2. **読む:** エージェントが字幕を最後まで読み、フレームをすべて見て、話し手のことを調べます。
+3. **ゴール:** skill で達成することを 1 つに決めます。
+4. **書く:** `skill/SKILL.md` を書きます。見出しは Goal・When to use・Principles・Steps・Pitfalls・Checks です。
+5. **検査:** `ytl verify` は、字幕にない引用、`Source:` 行のない手順、足りない見出しを FAIL にします。skill がどこも使っていない動画の部分も知らせます。
+6. **監査:** 動画を見ていない新しいサブエージェントが、矛盾を探します（ゴールと Checks、考え方と手順、手順の順序、あいまいな手順）。
+7. **試す:** 新しいサブエージェントが、課題 2〜3 個を skill ありとなしで解きます。答えを Checks で採点し、`skill/evals.md` に残します。
+8. **報告とインストール:** 点数付きの短い報告が出ます。「入れる」と答えると、`ytl skill install` で Claude Code と Codex に入ります。
 
 考え方を語る講演からは、Principles の厚い skill ができます。技術やビジネスのハウツーからは、Steps と Pitfalls の多い skill ができます。どちらも同じ形の skill です。
 
@@ -33,34 +37,25 @@ yt-learn https://www.youtube.com/watch?v=VIDEO_ID
 「Ship Small Every Week」という講演から作った skill の一部です（全文は [internal/library/testdata/lib](internal/library/testdata/lib) にあります）。
 
 ```markdown
----
-name: ship-small-every-week
-description: >
-  Plan and run a weekly release of a small slice of work, and turn each
-  result into a written lesson. Use when a project keeps waiting for the
-  right moment, a feature is too big to finish, or the user asks how to
-  ship more often.
-metadata:
-  source: https://example.com/videos/example0001
-  video_id: example0001
-  speaker: sample-speaker
----
+## Goal
 
-## Principles
-
-### Shipping teaches faster than planning
-
-- Belief: You learn faster by shipping than by thinking
-- Evidence: "The best way to learn is to ship something small every single week." [00:12]
-- Holds when: trying three designs on real users beats debating them for a month.
-- Fails when: one failure is not allowed, such as medical devices.
+The user ships one small slice of their stalled work this week and learns from
+the result by comparing it with what they expected.
 
 ## Steps
 
 1. Cut the work to a slice that can ship within this week, and write it as one row
-   of a weekly shipping log like frame_00m14s.
-2. Before shipping, write down what you expect to happen, because
-   "Failure is just data if you write down what you expected." [02:10]
+   of a weekly shipping log: what ships, the date, what you expect.
+   Source: frame_00m14s
+2. Before shipping, write down what you expect to happen.
+   Source: "Failure is just data if you write down what you expected." [02:10]
+```
+
+`ytl skill show <dir>` は、インストールされる形を表示します。`Source:` 行と `Evidence:` 欄を外した同じ skill です。点数は `_INDEX.md` に出ます。
+
+```
+| Skill                 | Eval (with vs without skill) |
+| ship-small-every-week | 4/4 vs 1/4                   |
 ```
 
 ## 導入
@@ -97,7 +92,9 @@ skill にした動画は、ライブラリに残ります。
     ├── manifest.json                  動画の情報と、時刻付きの字幕
     ├── transcript.md                  [MM:SS] 付きの字幕。フレームは映った場所に入る
     ├── frames/frame_00m14s.jpg        映った時刻が名前になる
-    └── skill/SKILL.md                 できあがった skill
+    └── skill/
+        ├── SKILL.md                   出典付きの skill
+        └── evals.md                   試した課題と点数
 ```
 
 新しい skill を書く前に、エージェントは `_INDEX.md` を読みます。同じ内容の skill がすでにあれば、そのことを知らせます。
@@ -111,6 +108,7 @@ skill にした動画は、ライブラリに残ります。
 | `ytl verify <dir>` | 動画の skill（またはライブラリの全 skill）を確かめる |
 | `ytl index` | `_INDEX.md` を作り直す |
 | `ytl skill install` | yt-learn そのものを入れる |
+| `ytl skill show <dir>` | インストールされる形の skill を表示する |
 | `ytl skill install <dir>` | 動画から作った skill を入れる（`verify` を通ったものだけ） |
 | `ytl doctor` | ツールと設定を確かめる |
 | `ytl update` | 最新のリリースに入れ替える |

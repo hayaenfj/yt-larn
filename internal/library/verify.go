@@ -34,6 +34,7 @@ var (
 	frameFile = regexp.MustCompile(`^` + core.FrameNamePattern.String() + `\.jpg$`)
 	speechRe  = regexp.MustCompile(`(?:「([^」]+)」|“([^”]+)”|"([^"]+)")\s*\[(\d{1,2}:\d{2}(?::\d{2})?)\]`)
 	skillName = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	citation  = regexp.MustCompile(core.FrameNamePattern.String() + `|\[\d{1,2}:\d{2}(?::\d{2})?\]`)
 )
 
 // ignored are OS clutter files that never fail the layout check.
@@ -119,8 +120,8 @@ func (v *verifier) layout(m core.Manifest) {
 		case e.IsDir() && name == path.Dir(SkillFile):
 			sub, _ := fs.ReadDir(v.root, v.p(name))
 			for _, f := range sub {
-				if !ignored[f.Name()] && (f.IsDir() || f.Name() != path.Base(SkillFile)) {
-					v.fail("layout", v.p(name, f.Name()), "unexpected file; skill/ holds only SKILL.md")
+				if !ignored[f.Name()] && (f.IsDir() || (f.Name() != path.Base(SkillFile) && f.Name() != path.Base(EvalsFile))) {
+					v.fail("layout", v.p(name, f.Name()), "unexpected file; skill/ holds only SKILL.md and evals.md")
 				}
 			}
 		default:
@@ -161,8 +162,11 @@ func (v *verifier) skill(m core.Manifest) {
 		v.fail("skill-sections", sp, "## sections must be exactly %s in this order, found %s",
 			strings.Join(SkillSections, " / "), strings.Join(found, " / "))
 	}
+	if strings.TrimSpace(d.Bodies["Goal"]) == "" {
+		v.fail("goal", sp, "## Goal is empty; write in one sentence who can do what after using the skill")
+	}
 	for _, s := range SkillSections {
-		if s != "Principles" && len(d.Items[s]) == 0 {
+		if s != "Goal" && s != "Principles" && len(d.Items[s]) == 0 {
 			v.fail("skill-sections", sp, "## %s has no list items", s)
 		}
 	}
@@ -170,11 +174,24 @@ func (v *verifier) skill(m core.Manifest) {
 	v.principles(sp, d)
 	for _, s := range EvidenceSections {
 		for _, it := range d.Items[s] {
-			if !speechRe.MatchString(it.Text) && !core.FrameNamePattern.MatchString(it.Text) {
+			cited := false
+			for _, l := range strings.Split(it.Text, "\n") {
+				l = strings.TrimSpace(l)
+				if strings.HasPrefix(l, SourcePrefix) && (speechRe.MatchString(l) || core.FrameNamePattern.MatchString(l)) {
+					cited = true
+				}
+			}
+			if !cited {
 				first, _, _ := strings.Cut(it.Text, "\n")
 				v.fail("evidence", fmt.Sprintf("%s:%d", sp, it.Line),
-					"%s item cites nothing from the video; add \"exact words\" [MM:SS] or a frame name: %s", s, strings.TrimSpace(first))
+					"%s item needs an indented %s line with \"exact words\" [MM:SS] or a frame name: %s", s, SourcePrefix, strings.TrimSpace(first))
 			}
+		}
+	}
+	// allowlist: citations only where Strip removes them
+	if _, body, err := SplitFrontmatter(Strip(data)); err == nil {
+		if c := citation.FindString(string(body)); c != "" {
+			v.fail("citation-placement", sp, "%q is outside a %s line or Evidence field; the installed skill would carry it", c, SourcePrefix)
 		}
 	}
 	v.speech(sp, d.Text, d.BodyLine, m.Segments)
@@ -193,6 +210,44 @@ func (v *verifier) skill(m core.Manifest) {
 		v.fail("frame-refs", sp, "the video has %d frames but the skill cites none (write frame_MMmSSs where a slide or screen supports a point)", len(m.Frames))
 	}
 	v.speaker(sp, d.Meta.Metadata.Speaker)
+	v.evals(d)
+}
+
+// evals checks skill/evals.md: the skill was tried on at least MinEvals
+// tasks, each answered without and with it and scored against the Checks.
+func (v *verifier) evals(d Skill) {
+	ep := v.p(EvalsFile)
+	data, err := fs.ReadFile(v.root, ep)
+	if err != nil {
+		v.fail("evals", ep, "missing; test the skill on %d or more tasks and record them from references/evals_template.md", MinEvals)
+		return
+	}
+	e, err := ParseEvals(data)
+	if err != nil {
+		v.fail("evals", ep, "%v", err)
+		return
+	}
+	if e.Meta.Skill != d.Meta.Name {
+		v.fail("evals", ep, "frontmatter skill %q does not match SKILL.md name %q", e.Meta.Skill, d.Meta.Name)
+	}
+	if len(e.Tasks) < MinEvals {
+		v.fail("evals", ep, "needs at least %d ## tasks, found %d", MinEvals, len(e.Tasks))
+	}
+	for _, t := range e.Tasks {
+		where := fmt.Sprintf("%s:%d (## %s)", ep, t.Line, t.Heading)
+		for _, f := range EvalFields {
+			if strings.TrimSpace(t.Fields[f]) == "" {
+				v.fail("evals", where, "- %s: is missing or empty", f)
+			}
+		}
+		_, without, ok1 := Score(t.Fields["Without skill"])
+		_, with, ok2 := Score(t.Fields["With skill"])
+		if !ok1 || !ok2 {
+			v.fail("evals", where, "Without skill and With skill must start with a score met/total, e.g. 2/3")
+		} else if without != with {
+			v.fail("evals", where, "both runs must be scored on the same checks: totals %d and %d differ", without, with)
+		}
+	}
 }
 
 func (v *verifier) meta(sp string, meta SkillMeta, m core.Manifest) {

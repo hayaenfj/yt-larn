@@ -4,9 +4,9 @@
 
 ## Skills (1)
 
-| Date | Skill | What it does | Speaker | Video |
-|------|-------|--------------|---------|-------|
-| 2026-11-28 | [ship-small-every-week](2026-11-28_ship-small-every-week/skill/SKILL.md) | Plan and run a weekly release of a small slice of work, and turn each result into a written lesson. Use when a project keeps waiting for the right moment, a feature is too big to finish, or the user asks how to ship more often. | [Sample Speaker](speakers/sample-speaker.md) | [Ship Small Every Week](https://example.com/videos/example0001) |
+| Date | Skill | What it does | Eval (with vs without skill) | Speaker | Video |
+|------|-------|--------------|------------------------------|---------|-------|
+| 2026-11-28 | [ship-small-every-week](2026-11-28_ship-small-every-week/skill/SKILL.md) | Plan and run a weekly release of a small slice of work, and turn each result into a written lesson. Use when a project keeps waiting for the right moment, a feature is too big to finish, or the user asks how to ship more often. | 4/4 vs 1/4 | [Sample Speaker](speakers/sample-speaker.md) | [Ship Small Every Week](https://example.com/videos/example0001) |
 
 ## Speakers (1)
 
